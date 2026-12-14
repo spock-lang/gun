@@ -668,12 +668,14 @@ handle_common(info, {gun_notify, ConnPid, settings_changed, Settings}, _,
 	{up, http2, _} = maps:get(ConnPid, Conns),
 	maybe_operational(StateData0#state{conns=Conns#{ConnPid => {up, http2, Settings}}});
 handle_common(info, {gun_down, ConnPid, Protocol, _Reason, _KilledStreams}, _,
-		StateData=#state{conns=Conns}) ->
+		StateData=#state{table=Tid, conns=Conns}) ->
+	ets:delete(Tid, ConnPid),
 	{up, Protocol, _} = maps:get(ConnPid, Conns),
 	{next_state, degraded, StateData#state{conns=Conns#{ConnPid => down}}};
 %% @todo We do not want to reconnect automatically when the pool is dynamic.
 handle_common(info, {'DOWN', _MRef, process, ConnPid0, Reason}, _,
 		StateData=#state{host=Host, port=Port, opts=Opts, table=Tid, conns=Conns0, conns_meta=ConnsMeta0}) ->
+	ets:delete(Tid, ConnPid0),
 	Conns = maps:remove(ConnPid0, Conns0),
 	ConnsMeta = maps:remove(ConnPid0, ConnsMeta0),
 	case Reason of
