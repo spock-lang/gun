@@ -550,7 +550,9 @@ init({Host, Port, Opts}) ->
 	{ok, degraded, State}.
 
 gun_pools_key(Host, Port, Opts) ->
-	Transport = maps:get(transport, Opts, gun:default_transport(Port)),
+	ConnOpts = maps:get(conn_opts, Opts, #{}),
+	DefaultTransport = gun:default_transport(Port),
+	Transport = maps:get(transport, ConnOpts, maps:get(transport, Opts, DefaultTransport)),
 	Authority = gun_http:host_header(Transport, Host, Port),
 	Scope = maps:get(scope, Opts, default),
 	{Scope, iolist_to_binary(Authority)}.
