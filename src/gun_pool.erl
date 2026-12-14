@@ -664,13 +664,22 @@ handle_common(cast, {unreserve_stream, ConnPid}, _, #state{table=Tid}) ->
 	keep_state_and_data;
 handle_common(info, {gun_notify, ConnPid, settings_changed, Settings}, _,
 		StateData0=#state{conns=Conns}) ->
-	%% Assert that the state is correct.
-	{up, http2, _} = maps:get(ConnPid, Conns),
-	maybe_operational(StateData0#state{conns=Conns#{ConnPid => {up, http2, Settings}}});
+	case maps:find(ConnPid, Conns) of
+		{ok, {up, http2, _}} ->
+			maybe_operational(StateData0#state{conns=Conns#{ConnPid => {up, http2, Settings}}});
+		_ ->
+			keep_state_and_data
+	end;
 handle_common(info, {gun_down, ConnPid, Protocol, _Reason, _KilledStreams}, _,
 		StateData=#state{conns=Conns}) ->
-	{up, Protocol, _} = maps:get(ConnPid, Conns),
-	{next_state, degraded, StateData#state{conns=Conns#{ConnPid => down}}};
+	case maps:find(ConnPid, Conns) of
+		{ok, {up, Protocol, _}} ->
+			{next_state, degraded, StateData#state{conns=Conns#{ConnPid => down}}};
+		{ok, {setup, _}} ->
+			{next_state, degraded, StateData#state{conns=Conns#{ConnPid => down}}};
+		_ ->
+			keep_state_and_data
+	end;
 %% @todo We do not want to reconnect automatically when the pool is dynamic.
 handle_common(info, {'DOWN', _MRef, process, ConnPid0, Reason}, _,
 		StateData=#state{host=Host, port=Port, opts=Opts, table=Tid, conns=Conns0, conns_meta=ConnsMeta0}) ->
